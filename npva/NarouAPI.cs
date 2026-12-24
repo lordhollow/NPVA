@@ -8,6 +8,8 @@ using System.Net.Http;
 using YamlDotNet.RepresentationModel;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
+using System.Text.Json;
+using System.Web;
 
 namespace npva
 {
@@ -22,6 +24,8 @@ namespace npva
         public string Kasasagi = "https://kasasagi.hinaproject.com/access/daypv/ncode/";    // "(ncode)/?month=(yyyyMM)";
         /// <summary>KasasagiでユニークPv出すときのベースアドレス</summary>
         public string KasasagiUnique = "https://kasasagi.hinaproject.com/access/dayunique/ncode/";    // "(ncode)/?month=(yyyyMM)";
+
+        public string KasasagiNew = "https://kasasagi.hinaproject.com/access/day/ncode/";    // "(ncode)/?month=(yyyyMM)";
         /// <summary>なろうREST APIのofオプション</summary>
         public string Filter = "n-t-w-l-ka-ga-gp-dp-wp-mp-qp-yp-f-imp-r-a-ah-gf-gl";
         /// <summary>リクエストに使用するUA(設定しないと結果が返ってこない）</summary>
@@ -73,10 +77,10 @@ namespace npva
                 parser.Load(tr);
 
                 var sequence = (YamlSequenceNode)parser.Documents[0].RootNode;
-                foreach(var yTitle in sequence.Skip(1))
+                foreach (var yTitle in sequence.Skip(1))
                 {
                     var title = YamlMapToTitleObj(yTitle as YamlMappingNode);
-                    if (title!=null)
+                    if (title != null)
                     {
                         a.Titles.Add(title);
                     }
@@ -176,7 +180,7 @@ namespace npva
         /// </remarks>
         public void DeleteAllInvalidCache()
         {
-            foreach(var file in Directory.GetFiles("cache"))
+            foreach (var file in Directory.GetFiles("cache"))
             {
                 var txt = File.ReadAllText(file);
                 if (txt.Contains(PreparingMarker))
@@ -206,40 +210,63 @@ namespace npva
 
             bool useKasasagi = false;
 
-            for (var i = 0; i < 2; i++)
+            cacheFile = $"KasasagiN{title.ID}{year:0000}{month:00}.html";
+            apiUrl = $"{KasasagiNew}{(title.ID).ToLower()}/?month={year:0000}{month:00}";
+            cacheFile = Path.Combine(CachePath, cacheFile);
+
+            string html = null;
+
+            if (useCache)
             {
-                if (i == 0)
+                if (File.Exists(cacheFile))
                 {
-                    //通常
-                    cacheFile = $"Kasasagi{title.ID}{year:0000}{month:00}.html";
-                    apiUrl = $"{Kasasagi}{title.ID}/?month={year:0000}{month:00}";
+                    html = File.ReadAllText(cacheFile);
                 }
-                else
-                {
-                    //ユニーク
-                    cacheFile = $"KasasagiU{title.ID}{year:0000}{month:00}.html";
-                    apiUrl = $"{KasasagiUnique}{title.ID}/?month={year:0000}{month:00}";
-                }
-                cacheFile = Path.Combine(CachePath, cacheFile);
-
-                string html = null;
-
-                if (useCache)
-                {
-                    if (File.Exists(cacheFile))
-                    {
-                        html = File.ReadAllText(cacheFile);
-                    }
-                }
-                if (html == null)
-                {
-                    useKasasagi = true;
-                    html = RequestKasasagi(cacheFile, apiUrl, x => x.Contains(PreparingMarker));
-                }
-
-                //パースする
-                parsePvHTML(title, html, i != 0);
             }
+            if (html == null)
+            {
+                useKasasagi = true;
+                html = RequestKasasagi(cacheFile, apiUrl, x => x.Contains(PreparingMarker));
+            }
+            //パースする
+            parsePvHTML2(title, year, month, html);
+            #region old API
+
+            //for (var i = 0; i < 2; i++)
+            //{
+            //    if (i == 0)
+            //    {
+            //        //通常
+            //        cacheFile = $"Kasasagi{title.ID}{year:0000}{month:00}.html";
+            //        apiUrl = $"{Kasasagi}{title.ID}/?month={year:0000}{month:00}";
+            //    }
+            //    else
+            //    {
+            //        //ユニーク
+            //        cacheFile = $"KasasagiU{title.ID}{year:0000}{month:00}.html";
+            //        apiUrl = $"{KasasagiUnique}{title.ID}/?month={year:0000}{month:00}";
+            //    }
+            //    cacheFile = Path.Combine(CachePath, cacheFile);
+
+            //    string html = null;
+
+            //    if (useCache)
+            //    {
+            //        if (File.Exists(cacheFile))
+            //        {
+            //            html = File.ReadAllText(cacheFile);
+            //        }
+            //    }
+            //    if (html == null)
+            //    {
+            //        useKasasagi = true;
+            //        html = RequestKasasagi(cacheFile, apiUrl, x => x.Contains(PreparingMarker));
+            //    }
+
+            //    //パースする
+            //    parsePvHTML(title, html, i != 0);
+            //}
+            #endregion
             return useKasasagi;
         }
 
@@ -286,7 +313,7 @@ namespace npva
         }
 
         /// <summary>
-        /// kasasagiのスクレイピング
+        /// kasasagiのスクレイピング(旧)
         /// </summary>
         /// <param name="title">作品</param>
         /// <param name="html">コンテンツ</param>
@@ -307,7 +334,7 @@ namespace npva
                     var tempPv = new DB.DailyScore();
                     tempPv.Date = date;
                     var vms = regView.Matches(dayTable);
-                    foreach(Match vm in vms)
+                    foreach (Match vm in vms)
                     {
                         var ns = vm.Groups[1].Value;
                         ns = ns.Replace(",", "");
@@ -320,6 +347,75 @@ namespace npva
                 }
             }
         }
+
+        /// <summary>
+        /// kasasagiのスクレイピング
+        /// </summary>
+        /// <param name="title">作品</param>
+        /// <param name="html">コンテンツ</param>
+        private void parsePvHTML2(DB.Title title, int year, int month, string html)
+        {
+            var std = "let chart_data_allpv = ";
+            var unq = "let chart_data_uni = ";
+            var stdjson = "";
+            var unqjson = "";
+            foreach (var line in html.Split('\n'))
+            {
+                if (line.StartsWith(std))
+                {
+                    stdjson = line.Substring(std.Length);
+                    stdjson = stdjson.Substring(0, stdjson.Length - 1);
+                    stdjson = HttpUtility.UrlDecode(stdjson);
+                    processKasasagiJson(title, year, month, stdjson, false);
+
+                }
+                else if (line.StartsWith(unq))
+                {
+                    unqjson = line.Substring(unq.Length);
+                    unqjson = unqjson.Substring(0, unqjson.Length - 1);
+                    unqjson = HttpUtility.UrlDecode(unqjson);
+                    processKasasagiJson(title, year, month, unqjson, true);
+                }
+            }
+        }
+
+        private void processKasasagiJson(DB.Title title, int year, int month, string json, bool unique)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(json)) { return; }
+                var doc = JsonDocument.Parse(json);
+                var root = doc.RootElement;
+                for (var i = 1; i < root.GetArrayLength(); i++)
+                {
+                    var obj = root[i];
+                    var day = obj[0].GetString();
+                    var pc = obj[2].GetInt32();
+                    var sp = obj[3].GetInt32();
+                    var pv = new DB.DailyScore();
+                    pv.Date = new DateTime(year, month, int.Parse(day.Substring(day.IndexOf('/') + 1)));
+                    if (pv.Date < DateTime.Now) //未来のデータが含まれるので除外
+                    {
+                        if (unique)
+                        {
+                            pv.PCUnique = pc;
+                            pv.SmartPhoneUnique = sp;
+                        }
+                        else
+                        {
+                            pv.PC = pc;
+                            pv.SmartPhone = sp;
+                        }
+                        title.AddPageView(pv, unique);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine(ex.ToString());
+            }
+        }
+
 
         /// <summary>
         /// 1日データに値を設定
@@ -435,7 +531,7 @@ namespace npva
             var reg = new Regex(@">\n*第(\d+)部分:(\d+)人");
 
             MatchCollection ms = reg.Matches(html);
-            foreach(Match m in ms)
+            foreach (Match m in ms)
             {
                 var p = int.Parse(m.Groups[1].Value);
                 var pv = int.Parse(m.Groups[2].Value);
