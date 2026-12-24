@@ -2,10 +2,9 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using System.Threading.Tasks;
 using System.IO;
 using System.Net.Http;
-using YamlDotNet.RepresentationModel;
+using System.Globalization;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using System.Text.Json;
@@ -46,7 +45,7 @@ namespace npva
         /// <returns>取得結果</returns>
         public DB.Author GetAuthorInfo(string authorId)
         {
-            var apiUrl = $"{API}?userid={authorId}&of={Filter}&lim=500";
+            var apiUrl = $"{API}?userid={authorId}&of={Filter}&lim=500&out=json";
             var client = new HttpClient();
             client.DefaultRequestHeaders.Add("User-Agent", UserAgent);
             var result = client.GetAsync(apiUrl);
@@ -55,77 +54,58 @@ namespace npva
                 var contentTask = result.Result.Content.ReadAsStringAsync();
                 return parseAuthorInfo(contentTask.Result, authorId);
             }
-            return null; ;
+            return null;
         }
 
         /// <summary>
-        /// REST APIの戻り値(Yaml)を著者情報オブジェクトに変換
+        /// なろう小説APIのJSONレスポンスを著者情報に変換する。
         /// </summary>
-        /// <param name="yaml">レスポンス</param>
-        /// <param name="authorId">誰の？</param>
-        /// <returns>著者情報オブジェクト（今回APIで取得した分のみ）</returns>
-        private DB.Author parseAuthorInfo(string yaml, string authorId)
+        private DB.Author parseAuthorInfo(string json, string authorId)
         {
-            if (string.IsNullOrEmpty(yaml)) return null;
-            var a = new DB.Author();
-            a.ID = authorId;
+            if (string.IsNullOrEmpty(json)) return null;
 
-            //yamlの解釈
-            var parser = new YamlStream();
-            using (var tr = new StringReader(yaml))
+            var author = new DB.Author { ID = authorId };
+            using (var document = JsonDocument.Parse(json))
             {
-                parser.Load(tr);
-
-                var sequence = (YamlSequenceNode)parser.Documents[0].RootNode;
-                foreach (var yTitle in sequence.Skip(1))
+                // 先頭は総件数（allcount）、2件目以降が作品情報。
+                foreach (var novel in document.RootElement.EnumerateArray().Skip(1))
                 {
-                    var title = YamlMapToTitleObj(yTitle as YamlMappingNode);
-                    if (title != null)
-                    {
-                        a.Titles.Add(title);
-                    }
+                    author.Titles.Add(ParseTitle(novel));
                 }
             }
-
-            return a;
+            return author;
         }
 
-        /// <summary>
-        /// Yamlの作品情報を作品情報オブジェクトに変換
-        /// </summary>
-        /// <param name="node"></param>
-        /// <returns>作品情報オブジェクト</returns>
-        private DB.Title YamlMapToTitleObj(YamlMappingNode node)
+        private DB.Title ParseTitle(JsonElement novel)
         {
-            if (node == null) return null;
             var t = new DB.Title
             {
-                ID = GetStringFromYamlMap(node, "ncode"),
-                Name = GetStringFromYamlMap(node, "title"),
-                Author = GetStringFromYamlMap(node, "writer"),
+                ID = novel.GetProperty("ncode").GetString().Trim(),
+                Name = novel.GetProperty("title").GetString().Trim(),
+                Author = novel.GetProperty("writer").GetString().Trim(),
 
-                FirstUp = GetDateFromYamlMap(node, "general_firstup"),
-                LastUp = GetDateFromYamlMap(node, "general_lastup"),
+                FirstUp = DateTime.Parse(novel.GetProperty("general_firstup").GetString(), CultureInfo.InvariantCulture),
+                LastUp = DateTime.Parse(novel.GetProperty("general_lastup").GetString(), CultureInfo.InvariantCulture),
 
                 LastCheck = DateTime.Now
             };
 
             var score = new DB.DailyScore
             {
-                Series = GetIntFromYamlMap(node, "general_all_no"),
-                Size = GetIntFromYamlMap(node, "length"),
-                ConversationRatio = GetIntFromYamlMap(node, "kaiwaritu"),
-                Impressions = GetIntFromYamlMap(node, "impression_cnt"),
-                Reviews = GetIntFromYamlMap(node, "review_cnt"),
-                Votes = GetIntFromYamlMap(node, "all_hyoka_cnt"),
-                VoteScore = GetIntFromYamlMap(node, "all_point"),
-                Bookmarks = GetIntFromYamlMap(node, "fav_novel_cnt"),
-                DailyPoint = GetIntFromYamlMap(node, "daily_point"),
-                WeeklyPoint = GetIntFromYamlMap(node, "weekly_point"),
-                MonthlyPoint = GetIntFromYamlMap(node, "monthly_point"),
-                QuarterPoint = GetIntFromYamlMap(node, "quarter_point"),
-                YearPoint = GetIntFromYamlMap(node, "yearly_point"),
-                Points = GetIntFromYamlMap(node, "global_point"),
+                Series = novel.GetProperty("general_all_no").GetInt32(),
+                Size = novel.GetProperty("length").GetInt32(),
+                ConversationRatio = novel.GetProperty("kaiwaritu").GetInt32(),
+                Impressions = novel.GetProperty("impression_cnt").GetInt32(),
+                Reviews = novel.GetProperty("review_cnt").GetInt32(),
+                Votes = novel.GetProperty("all_hyoka_cnt").GetInt32(),
+                VoteScore = novel.GetProperty("all_point").GetInt32(),
+                Bookmarks = novel.GetProperty("fav_novel_cnt").GetInt32(),
+                DailyPoint = novel.GetProperty("daily_point").GetInt32(),
+                WeeklyPoint = novel.GetProperty("weekly_point").GetInt32(),
+                MonthlyPoint = novel.GetProperty("monthly_point").GetInt32(),
+                QuarterPoint = novel.GetProperty("quarter_point").GetInt32(),
+                YearPoint = novel.GetProperty("yearly_point").GetInt32(),
+                Points = novel.GetProperty("global_point").GetInt32(),
 
                 Date = t.LastCheck.Date
             };
@@ -133,42 +113,6 @@ namespace npva
 
             t.Score.Add(score);
             return t;
-        }
-
-        /// <summary>
-        /// YAMLの連想配列から文字列取得
-        /// </summary>
-        /// <param name="node">連想配列</param>
-        /// <param name="key">キー</param>
-        /// <returns>文字列</returns>
-        private string GetStringFromYamlMap(YamlMappingNode node, string key)
-        {
-            var str = node.Children[new YamlScalarNode(key)].ToString();
-            return str.Trim();
-        }
-
-        /// <summary>
-        /// YAMLの連想配列から日付取得
-        /// </summary>
-        /// <param name="node">連想配列</param>
-        /// <param name="key">キー</param>
-        /// <returns>日付</returns>
-        private DateTime GetDateFromYamlMap(YamlMappingNode node, string key)
-        {
-            var str = node.Children[new YamlScalarNode(key)].ToString();
-            return DateTime.Parse(str);
-        }
-
-        /// <summary>
-        /// YAMLの連想配列から整数取得
-        /// </summary>
-        /// <param name="node">連想配列</param>
-        /// <param name="key">キー</param>
-        /// <returns>整数</returns>
-        private int GetIntFromYamlMap(YamlMappingNode node, string key)
-        {
-            var str = node.Children[new YamlScalarNode(key)].ToString();
-            return int.Parse(str);
         }
 
         /// <summary>
@@ -384,29 +328,31 @@ namespace npva
             try
             {
                 if (string.IsNullOrEmpty(json)) { return; }
-                var doc = JsonDocument.Parse(json);
-                var root = doc.RootElement;
-                for (var i = 1; i < root.GetArrayLength(); i++)
+                using (var doc = JsonDocument.Parse(json))
                 {
-                    var obj = root[i];
-                    var day = obj[0].GetString();
-                    var pc = obj[2].GetInt32();
-                    var sp = obj[3].GetInt32();
-                    var pv = new DB.DailyScore();
-                    pv.Date = new DateTime(year, month, int.Parse(day.Substring(day.IndexOf('/') + 1)));
-                    if (pv.Date < DateTime.Now) //未来のデータが含まれるので除外
+                    var root = doc.RootElement;
+                    for (var i = 1; i < root.GetArrayLength(); i++)
                     {
-                        if (unique)
+                        var obj = root[i];
+                        var day = obj[0].GetString();
+                        var pc = obj[2].GetInt32();
+                        var sp = obj[3].GetInt32();
+                        var pv = new DB.DailyScore();
+                        pv.Date = new DateTime(year, month, int.Parse(day.Substring(day.IndexOf('/') + 1)));
+                        if (pv.Date < DateTime.Now) //未来のデータが含まれるので除外
                         {
-                            pv.PCUnique = pc;
-                            pv.SmartPhoneUnique = sp;
+                            if (unique)
+                            {
+                                pv.PCUnique = pc;
+                                pv.SmartPhoneUnique = sp;
+                            }
+                            else
+                            {
+                                pv.PC = pc;
+                                pv.SmartPhone = sp;
+                            }
+                            title.AddPageView(pv, unique);
                         }
-                        else
-                        {
-                            pv.PC = pc;
-                            pv.SmartPhone = sp;
-                        }
-                        title.AddPageView(pv, unique);
                     }
                 }
             }
