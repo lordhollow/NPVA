@@ -21,7 +21,6 @@ namespace npva.Chart
         /// PV累計？
         /// </summary>
         public bool PVSumUp { get; private set; }
-        public bool AppOnly { get; set; }
 
         /// <summary>
         /// 移動平均モード(累計時無効)
@@ -115,12 +114,10 @@ namespace npva.Chart
                 if (score.Date >= BaseDate)   //基準日以降
                 {
                     var l = (int)(score.Date.Date - BaseDate).TotalDays;
-                    var dailyPv = AppOnly ? score.App : score.PageView;
-                    var dailyUnique = AppOnly ? score.AppUnique : score.UniquePageView;
                     if (PVSumUp)
                     {
-                        pv += dailyPv;
-                        upv += dailyUnique;
+                        pv += score.PageView;
+                        upv += score.UniquePageView;
                         sPv.Add(l, pv);
                         sUPv.Add(l, upv);
 
@@ -142,8 +139,8 @@ namespace npva.Chart
                         }
                         ll = l + 1;
 
-                        sPv.Add(l, dailyPv);
-                        sUPv.Add(l, dailyUnique);
+                        sPv.Add(l, score.PageView);
+                        sUPv.Add(l, score.UniquePageView);
                     }
                     if (score.HasScoreInfo)
                     {
@@ -242,8 +239,7 @@ namespace npva.Chart
             var sm = PVSumUp ? "累計" : "";
             var ma = MovingAvg ? $"{MovingAverageSize}日移動平均" : "";
             var po = " +Point";
-            var device = AppOnly ? "APP " : "";
-            return $"{device}{tm}{sm}PV{ma}{po}";
+            return $"{tm}{sm}PV{ma}{po}";
         }
     }
 
