@@ -8,7 +8,6 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using System.Text.Json;
-using System.Web;
 
 namespace npva
 {
@@ -154,7 +153,7 @@ namespace npva
 
             bool useKasasagi = false;
 
-            cacheFile = $"KasasagiN{title.ID}{year:0000}{month:00}.html";
+            cacheFile = KasasagiDaily.FileName(title, year, month);
             apiUrl = $"{KasasagiNew}{(title.ID).ToLower()}/?month={year:0000}{month:00}";
             cacheFile = Path.Combine(CachePath, cacheFile);
 
@@ -173,7 +172,7 @@ namespace npva
                 html = RequestKasasagi(cacheFile, apiUrl, x => x.Contains(PreparingMarker));
             }
             //パースする
-            parsePvHTML2(title, year, month, html);
+            KasasagiDaily.TryMerge(title, year, month, html);
             #region old API
 
             //for (var i = 0; i < 2; i++)
@@ -291,77 +290,6 @@ namespace npva
                 }
             }
         }
-
-        /// <summary>
-        /// kasasagiのスクレイピング
-        /// </summary>
-        /// <param name="title">作品</param>
-        /// <param name="html">コンテンツ</param>
-        private void parsePvHTML2(DB.Title title, int year, int month, string html)
-        {
-            var std = "let chart_data_allpv = ";
-            var unq = "let chart_data_uni = ";
-            var stdjson = "";
-            var unqjson = "";
-            foreach (var line in html.Split('\n'))
-            {
-                if (line.StartsWith(std))
-                {
-                    stdjson = line.Substring(std.Length);
-                    stdjson = stdjson.Substring(0, stdjson.Length - 1);
-                    stdjson = HttpUtility.UrlDecode(stdjson);
-                    processKasasagiJson(title, year, month, stdjson, false);
-
-                }
-                else if (line.StartsWith(unq))
-                {
-                    unqjson = line.Substring(unq.Length);
-                    unqjson = unqjson.Substring(0, unqjson.Length - 1);
-                    unqjson = HttpUtility.UrlDecode(unqjson);
-                    processKasasagiJson(title, year, month, unqjson, true);
-                }
-            }
-        }
-
-        private void processKasasagiJson(DB.Title title, int year, int month, string json, bool unique)
-        {
-            try
-            {
-                if (string.IsNullOrEmpty(json)) { return; }
-                using (var doc = JsonDocument.Parse(json))
-                {
-                    var root = doc.RootElement;
-                    for (var i = 1; i < root.GetArrayLength(); i++)
-                    {
-                        var obj = root[i];
-                        var day = obj[0].GetString();
-                        var pc = obj[2].GetInt32();
-                        var sp = obj[3].GetInt32();
-                        var pv = new DB.DailyScore();
-                        pv.Date = new DateTime(year, month, int.Parse(day.Substring(day.IndexOf('/') + 1)));
-                        if (pv.Date < DateTime.Now) //未来のデータが含まれるので除外
-                        {
-                            if (unique)
-                            {
-                                pv.PCUnique = pc;
-                                pv.SmartPhoneUnique = sp;
-                            }
-                            else
-                            {
-                                pv.PC = pc;
-                                pv.SmartPhone = sp;
-                            }
-                            title.AddPageView(pv, unique);
-                        }
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine(ex.ToString());
-            }
-        }
-
 
         /// <summary>
         /// 1日データに値を設定

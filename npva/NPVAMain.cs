@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data;
 using System.Drawing;
+using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
@@ -195,7 +196,7 @@ namespace npva
 
             lblTitle.Text = $"{title.Name} [{title.Author}]";
             lblUpdateInfo.Text = $"初回更新：{title.FirstUp}, 最終更新：{title.LastUp}";
-            lblSizeInfo.Text = $"{score.Series} 話投稿済み,  {score.Size:#,0} 文字, {score.Points:#,0} pt.";
+            SetSummaryText($"{score.Series} 話投稿済み,  {score.Size:#,0} 文字, {score.Points:#,0} pt.");
 
             RestoreChartTab();
             startAnalyze(title);
@@ -241,11 +242,52 @@ namespace npva
             }
             var totalSize = current.Titles.Sum(t => t.LatestScore?.Size);
             var totalPoints = current.Titles.Sum(t => t.LatestScore?.Points);
-            lblSizeInfo.Text = $"{current.Titles.Count} 作投稿済み,  計 {totalSize:#,0} 文字, {totalPoints:#,0} pt.";
+            SetSummaryText($"{current.Titles.Count} 作投稿済み,  計 {totalSize:#,0} 文字, {totalPoints:#,0} pt."
+                + Environment.NewLine + GetDatabaseSummary(current));
 
             RemoveChartTab();
             RemovePartTab();
             dlvTitleInfo.Arrange(current);
+        }
+
+        private void SetSummaryText(string text)
+        {
+            // 作者と作品の切り替え時もタブの下端は固定する。
+            var oldHeight = lblSizeInfo.Height;
+            lblSizeInfo.Text = text;
+            var delta = lblSizeInfo.Height - oldHeight;
+            if (delta != 0)
+                tabInfo.SetBounds(tabInfo.Left, tabInfo.Top + delta, tabInfo.Width, tabInfo.Height - delta);
+        }
+
+        private string GetDatabaseSummary(DB.Author author)
+        {
+            var file = new FileInfo(Path.Combine(analyzer.StoragePath, $"{author.ID}.xml"));
+            var size = file.Exists ? $"{file.Length / 1048576.0:N2} MiB" : "未保存";
+            long days = 0, scores = 0, parts = 0;
+            var collected = new HashSet<DateTime>();
+            foreach (var title in author.Titles)
+            {
+                days += title.Score.Count;
+                foreach (var day in title.Score)
+                {
+                    parts += day.PartPv.Count;
+                    if (!day.HasScoreInfo) continue;
+                    scores++;
+                    // 同じ日に複数作品のスコアを取得しても、収集日は1日と数える。
+                    collected.Add(day.Date.Date);
+                }
+            }
+
+            var summary = $"DB v{author.Version}   {size}   日別 {days:N0}件   スコア {scores:N0}件   部位別 {parts:N0}件";
+            if (collected.Count == 0)
+                return summary + Environment.NewLine + "スコア収集期間  記録なし   収集率  ―";
+
+            var first = collected.Min();
+            var last = collected.Max();
+            var span = (last - first).Days + 1;
+            return summary + Environment.NewLine
+                + $"スコア収集期間  {first:yyyy/MM/dd} ～ {last:yyyy/MM/dd}   収集率  {100.0 * collected.Count / span:F2}%（{collected.Count:N0} / {span:N0}日）";
         }
 
         /// <summary>
@@ -537,9 +579,20 @@ namespace npva
         /// <param name="e"></param>
         private void cmdPref_Click(object sender, EventArgs e)
         {
-            var dlg = new ConfigulationForm();
-            dlg.Authors = analyzer.StoredAuthorInfo.ToArray();
-            dlg.ShowDialog();
+            using (var dlg = new ConfigulationForm())
+            {
+                dlg.Authors = analyzer.StoredAuthorInfo.ToArray();
+                if (current != null && btnUpdate.Enabled)
+                {
+                    dlg.RecalculateCachedPv = async () =>
+                    {
+                        var result = await analyzer.RecalculateCachedPvAsync();
+                        updateList();
+                        return result;
+                    };
+                }
+                dlg.ShowDialog(this);
+            }
         }
 
         #endregion

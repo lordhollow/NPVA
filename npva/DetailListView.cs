@@ -45,10 +45,6 @@ namespace npva
         /// 毎日確認データのカラム数
         /// </summary>
         const int DailyColumnWidth= 12;
-        /// <summary>
-        /// イベントを書き込むカラムの場所
-        /// </summary>
-        const int EventColumnNo= 17;
 
         /// <summary>
         /// 初期化
@@ -76,10 +72,15 @@ namespace npva
             {
                 var item = new ListViewItem($"{title.ID} {title.Name}");
                 var score = title.LatestScore;
+                if (score == null)
+                {
+                    lvDisplay.Items.Add(item);
+                    continue;
+                }
                 var scoreD = AuthorSummaryDiffDays <= 0 ? null : title.GetScore(score.Date.AddDays(-1 * AuthorSummaryDiffDays));
                 var pvScore = title.SumUpPv(AuthorSummaryPvSums);
-                if (pvScore.Mobile != 0) mobileColumnWidth = DefaultMobileColumnWidth;
-                if (score != null) registorScoreInfo(pvScore, score, scoreD, item);
+                if (pvScore.Mobile != 0 || pvScore.MobileUnique != 0) mobileColumnWidth = DefaultMobileColumnWidth;
+                registorScoreInfo(pvScore, score, scoreD, item);
                 lvDisplay.Items.Add(item);
             }
             lvDisplay.Columns[indexOfMobileColumn].Width = mobileColumnWidth;
@@ -102,16 +103,8 @@ namespace npva
             //総計
             {
                 var item = new ListViewItem("total");
-                var pv = new DB.DailyScore
-                {
-                    PC = title.Score.Sum(x => x.PC),
-                    PCUnique = title.Score.Sum(x => x.PCUnique),
-                    Mobile = title.Score.Sum(x => x.Mobile),
-                    MobileUnique = title.Score.Sum(x => x.MobileUnique),
-                    SmartPhone = title.Score.Sum(x => x.SmartPhone),
-                    SmartPhoneUnique = title.Score.Sum(x => x.SmartPhoneUnique)
-                };
-                if (pv.Mobile != 0) mobileColumnWidth = DefaultMobileColumnWidth;
+                var pv = title.SumUpPv(-1);
+                if (pv.Mobile != 0 || pv.MobileUnique != 0) mobileColumnWidth = DefaultMobileColumnWidth;
                 var score = title.LatestScore;
                 registorScoreInfo(pv, score, null, item);
 
@@ -170,14 +163,12 @@ namespace npva
                 setPvColumnData(item, pv.PC, pv.PCUnique);
                 setPvColumnData(item, pv.Mobile, pv.MobileUnique);
                 setPvColumnData(item, pv.SmartPhone, pv.SmartPhoneUnique);
+                setPvColumnData(item, pv.App, pv.AppUnique);
                 setPvColumnData(item, pv.PageView, pv.UniquePageView);
             }
             else
             {
-                item.SubItems.Add("no data");
-                item.SubItems.Add("no data");
-                item.SubItems.Add("no data");
-                item.SubItems.Add("no data");
+                for (int i = 0; i < 5; i++) item.SubItems.Add("no data");
             }
             if (score.HasScoreInfo)
             {
@@ -244,7 +235,7 @@ namespace npva
         /// </remarks>
         private static void setPvColumnData(ListViewItem item, int pv, int unique)
         {
-            if (pv == 0)
+            if (pv == 0 && unique == 0)
             {
                 item.SubItems.Add("0").ForeColor = Color.Gray;
             }
@@ -267,7 +258,7 @@ namespace npva
                     if (dt.ShowDialog() == DialogResult.OK)
                     {
                         var eventString = dt.EventString;
-                        lvDisplay.SelectedItems[0].SubItems[EventColumnNo].Text = eventString;
+                        lvDisplay.SelectedItems[0].SubItems[chEvent.Index].Text = eventString;
                         if (string.IsNullOrEmpty(eventString)) eventString = null;
                         score.Event = eventString;
                         ScoreDataUpdated?.Invoke(this, new ScoreDataUpdateEventArgs { Date = score.Date, EventString = eventString });

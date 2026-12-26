@@ -182,7 +182,7 @@
             this.cmdPVReparse.Name = "cmdPVReparse";
             this.cmdPVReparse.Size = new System.Drawing.Size(23, 22);
             this.cmdPVReparse.Text = "Reparse";
-            this.cmdPVReparse.ToolTipText = "全PVデータを再取得します。キャッシュがあればキャッシュのみ参照し、kasasagiへのアクセスは行いません。";
+            this.cmdPVReparse.ToolTipText = "全PVを再取得します。キャッシュがない場合はKASASAGIへアクセスします。";
             this.cmdPVReparse.Click += new System.EventHandler(this.cmdPVReparse_Click);
             // 
             // cmdUpdatePPV

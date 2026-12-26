@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using System.IO;
+using System.Xml.Linq;
 using System.Xml.Serialization;
 
 namespace npva.DB
@@ -12,6 +14,63 @@ namespace npva.DB
     /// </summary>
     public class Author
     {
+        private const int CurrentVersion = 2;
+
+        [XmlAttribute("version")]
+        public int Version { get; set; } = CurrentVersion;
+
+        public static Author Load(string path)
+        {
+            var xml = XDocument.Load(path);
+            var root = xml.Element("Author") ?? throw new InvalidDataException("著者DBの形式が不正です。");
+            var version = (int?)root.Attribute("version") ?? 1;
+            if (version != 1 && version != CurrentVersion)
+                throw new InvalidDataException($"未対応の著者DBバージョンです ({version})。");
+
+            if (version == 1)
+            {
+                // 旧 a は評価点。新形式で APP として解釈する前に必ず退避する。
+                foreach (var score in root.Elements("title").Elements("score"))
+                {
+                    if (score.Attribute("vs") != null || score.Attribute("us") != null || score.Attribute("ua") != null)
+                        throw new InvalidDataException("著者DBに異なるバージョンの属性が混在しています。");
+                    RenameAttribute(score, "a", "vs");
+                    RenameAttribute(score, "su", "us");
+                }
+                root.SetAttributeValue("version", CurrentVersion);
+            }
+
+            Author author;
+            using (var reader = xml.CreateReader())
+                author = (Author)new XmlSerializer(typeof(Author)).Deserialize(reader);
+
+            if (version == 1)
+            {
+                var backup = path + ".v1.bak";
+                if (File.Exists(backup)) backup = path + "." + Guid.NewGuid().ToString("N") + ".v1.bak";
+                var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+                try
+                {
+                    xml.Save(temp);
+                    File.Replace(temp, path, backup);
+                    DebugReport.Log(author, $"DBを更新しました。旧形式のバックアップ {backup}");
+                }
+                finally
+                {
+                    if (File.Exists(temp)) File.Delete(temp);
+                }
+            }
+            return author;
+        }
+
+        private static void RenameAttribute(XElement element, string from, string to)
+        {
+            var old = element.Attribute(from);
+            if (old == null) return;
+            element.SetAttributeValue(to, old.Value);
+            old.Remove();
+        }
+
         /// <summary>
         /// ユーザーID
         /// </summary>

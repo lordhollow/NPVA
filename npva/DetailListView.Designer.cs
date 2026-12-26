@@ -33,6 +33,7 @@
             this.chPCPv = ((System.Windows.Forms.ColumnHeader)(new System.Windows.Forms.ColumnHeader()));
             this.chMobilePv = ((System.Windows.Forms.ColumnHeader)(new System.Windows.Forms.ColumnHeader()));
             this.chSmpPv = ((System.Windows.Forms.ColumnHeader)(new System.Windows.Forms.ColumnHeader()));
+            this.chAppPv = ((System.Windows.Forms.ColumnHeader)(new System.Windows.Forms.ColumnHeader()));
             this.chTotalPv = ((System.Windows.Forms.ColumnHeader)(new System.Windows.Forms.ColumnHeader()));
             this.chVote = ((System.Windows.Forms.ColumnHeader)(new System.Windows.Forms.ColumnHeader()));
             this.chBookmark = ((System.Windows.Forms.ColumnHeader)(new System.Windows.Forms.ColumnHeader()));
@@ -57,6 +58,7 @@
             this.chPCPv,
             this.chMobilePv,
             this.chSmpPv,
+            this.chAppPv,
             this.chTotalPv,
             this.chVote,
             this.chBookmark,
@@ -99,6 +101,8 @@
             // chSmpPv
             // 
             this.chSmpPv.Text = "スマホ";
+            // chAppPv
+            this.chAppPv.Text = "アプリ";
             // 
             // chTotalPv
             // 
@@ -110,47 +114,47 @@
             // 
             // chBookmark
             // 
-            this.chBookmark.DisplayIndex = 7;
+            this.chBookmark.DisplayIndex = 8;
             this.chBookmark.Text = "ブクマ";
             // 
             // chImpression
             // 
-            this.chImpression.DisplayIndex = 8;
+            this.chImpression.DisplayIndex = 9;
             this.chImpression.Text = "感想";
             // 
             // chReview
             // 
-            this.chReview.DisplayIndex = 9;
+            this.chReview.DisplayIndex = 10;
             this.chReview.Text = "レビュー";
             // 
             // chDaily
             // 
-            this.chDaily.DisplayIndex = 10;
+            this.chDaily.DisplayIndex = 11;
             this.chDaily.Text = "日pt";
             // 
             // chWeekly
             // 
-            this.chWeekly.DisplayIndex = 11;
+            this.chWeekly.DisplayIndex = 12;
             this.chWeekly.Text = "週pt";
             // 
             // chMonthly
             // 
-            this.chMonthly.DisplayIndex = 12;
+            this.chMonthly.DisplayIndex = 13;
             this.chMonthly.Text = "月pt";
             // 
             // chQuater
             // 
-            this.chQuater.DisplayIndex = 13;
+            this.chQuater.DisplayIndex = 14;
             this.chQuater.Text = "季pt";
             // 
             // chYear
             // 
-            this.chYear.DisplayIndex = 14;
+            this.chYear.DisplayIndex = 15;
             this.chYear.Text = "年pt";
             // 
             // chGlobalPt
             // 
-            this.chGlobalPt.DisplayIndex = 6;
+            this.chGlobalPt.DisplayIndex = 7;
             this.chGlobalPt.Text = "総pt";
             // 
             // chSeries
@@ -185,6 +189,7 @@
         private System.Windows.Forms.ColumnHeader chPCPv;
         private System.Windows.Forms.ColumnHeader chMobilePv;
         private System.Windows.Forms.ColumnHeader chSmpPv;
+        private System.Windows.Forms.ColumnHeader chAppPv;
         private System.Windows.Forms.ColumnHeader chTotalPv;
         private System.Windows.Forms.ColumnHeader chVote;
         private System.Windows.Forms.ColumnHeader chBookmark;

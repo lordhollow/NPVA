@@ -118,6 +118,7 @@
     <Compile Include="LogForm.Designer.cs">
       <DependentUpon>LogForm.cs</DependentUpon>
     </Compile>
+    <Compile Include="KasasagiDaily.cs" />
     <Compile Include="NarouAPI.cs" />
     <Compile Include="NPVAMain.cs">
       <SubType>Form</SubType>

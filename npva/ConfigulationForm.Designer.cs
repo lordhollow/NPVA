@@ -49,6 +49,8 @@
             this.chkChartIgnoreScore = new System.Windows.Forms.CheckBox();
             this.chkChartIgnoreUnique = new System.Windows.Forms.CheckBox();
             this.chkChartIgnorePV = new System.Windows.Forms.CheckBox();
+            this.btnOfflinePv = new System.Windows.Forms.Button();
+            this.lblOfflinePv = new System.Windows.Forms.Label();
             this.btnOK = new System.Windows.Forms.Button();
             this.gbChartSave = new System.Windows.Forms.GroupBox();
             this.label5 = new System.Windows.Forms.Label();
@@ -297,12 +299,25 @@
             this.chkChartIgnorePV.Text = "PV非表示";
             this.chkChartIgnorePV.UseVisualStyleBackColor = true;
             // 
+            // btnOfflinePv
+            this.btnOfflinePv.Location = new System.Drawing.Point(20, 383);
+            this.btnOfflinePv.Name = "btnOfflinePv";
+            this.btnOfflinePv.Size = new System.Drawing.Size(130, 23);
+            this.btnOfflinePv.TabIndex = 11;
+            this.btnOfflinePv.Text = "オフライン再集計";
+            this.btnOfflinePv.UseVisualStyleBackColor = true;
+            this.btnOfflinePv.Click += new System.EventHandler(this.btnOfflinePv_Click);
+            // lblOfflinePv
+            this.lblOfflinePv.AutoSize = true;
+            this.lblOfflinePv.Location = new System.Drawing.Point(156, 388);
+            this.lblOfflinePv.Name = "lblOfflinePv";
+            this.lblOfflinePv.Text = "表示中のユーザーの全作品をキャッシュのみで再集計し、保存します。";
             // btnOK
             // 
             this.btnOK.Location = new System.Drawing.Point(551, 383);
             this.btnOK.Name = "btnOK";
             this.btnOK.Size = new System.Drawing.Size(75, 23);
-            this.btnOK.TabIndex = 8;
+            this.btnOK.TabIndex = 12;
             this.btnOK.Text = "OK";
             this.btnOK.UseVisualStyleBackColor = true;
             this.btnOK.Click += new System.EventHandler(this.btnOK_Click);
@@ -477,6 +492,8 @@
             this.ClientSize = new System.Drawing.Size(646, 417);
             this.Controls.Add(this.gbPPV);
             this.Controls.Add(this.gbChartSave);
+            this.Controls.Add(this.btnOfflinePv);
+            this.Controls.Add(this.lblOfflinePv);
             this.Controls.Add(this.btnOK);
             this.Controls.Add(this.gbChart);
             this.Controls.Add(this.gbChartConstractor);
@@ -531,6 +548,8 @@
         private System.Windows.Forms.CheckBox chkChartIgnoreScore;
         private System.Windows.Forms.CheckBox chkChartIgnoreUnique;
         private System.Windows.Forms.CheckBox chkChartIgnorePV;
+        private System.Windows.Forms.Button btnOfflinePv;
+        private System.Windows.Forms.Label lblOfflinePv;
         private System.Windows.Forms.Button btnOK;
         private System.Windows.Forms.GroupBox gbChartSave;
         private System.Windows.Forms.Label label5;

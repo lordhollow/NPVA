@@ -122,6 +122,8 @@ namespace npva.DB
                     score.MobileUnique += s.MobileUnique;
                     score.SmartPhone += s.SmartPhone;
                     score.SmartPhoneUnique += s.SmartPhoneUnique;
+                    score.App += s.App;
+                    score.AppUnique += s.AppUnique;
                 }
             }
             return score;

@@ -70,6 +70,8 @@ namespace npva.Exporter
                 new TitleAndPicker("Points", x=>withDefault(x.Points)),
                 new TitleAndPicker("Series", x=>withDefault(x.Series)),
                 new TitleAndPicker("Size", x=>withDefault(x.Size)),
+                new TitleAndPicker("PV(App)", x=>simple(x.App)),
+                new TitleAndPicker("UniquePV(App)", x=>simple(x.AppUnique)),
             };
 
             foreach (var title in titles)

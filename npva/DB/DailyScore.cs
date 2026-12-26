@@ -56,18 +56,26 @@ namespace npva.DB
         /// <summary>
         /// スマホユニーク
         /// </summary>
-        [XmlAttribute("su")]
+        [XmlAttribute("us")]
         public int SmartPhoneUnique { get; set; }
+
+        [XmlAttribute("a")]
+        [DefaultValue(0)]
+        public int App { get; set; }
+
+        [XmlAttribute("ua")]
+        [DefaultValue(0)]
+        public int AppUnique { get; set; }
 
         /// <summary>
         /// トータル
         /// </summary>
-        public int PageView { get { return PC + Mobile + SmartPhone; } }
+        public int PageView { get { return PC + Mobile + SmartPhone + App; } }
 
         /// <summary>
         /// トータルユニーク
         /// </summary>
-        public int UniquePageView { get { return PCUnique + MobileUnique + SmartPhoneUnique; } }
+        public int UniquePageView { get { return PCUnique + MobileUnique + SmartPhoneUnique + AppUnique; } }
 
         /// <summary>
         /// 部分別PV取得済み？
@@ -134,7 +142,7 @@ namespace npva.DB
         /// <summary>
         /// 評価点
         /// </summary>
-        [XmlAttribute("a")]
+        [XmlAttribute("vs")]
         [DefaultValue(NoData)]
         public int VoteScore { get; set; } = NoData;
 
@@ -217,7 +225,7 @@ namespace npva.DB
             PC = pv.PC;
             Mobile = pv.Mobile;
             SmartPhone = pv.SmartPhone;
-            //ユニークは別HTMLから取るので別関数です
+            App = pv.App;
         }
 
         /// <summary>
@@ -230,6 +238,7 @@ namespace npva.DB
             PCUnique = pv.PCUnique;
             MobileUnique = pv.MobileUnique;
             SmartPhoneUnique = pv.SmartPhoneUnique;
+            AppUnique = pv.AppUnique;
         }
 
         /// <summary>

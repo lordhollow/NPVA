@@ -12,6 +12,9 @@ namespace npva
 {
     public partial class ConfigulationForm : Form
     {
+        internal Func<Task<string>> RecalculateCachedPv { get; set; }
+        private bool recalculating;
+
         public string[] Authors
         {
             get { return cmbStartupAuthor.Items.Cast<string>().ToArray(); }
@@ -105,6 +108,37 @@ namespace npva
         private void ConfigulationForm_Load(object sender, EventArgs e)
         {
             ShowCurrent();
+            btnOfflinePv.Enabled = RecalculateCachedPv != null;
+        }
+
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            if (recalculating && e.CloseReason == CloseReason.UserClosing) e.Cancel = true;
+            base.OnFormClosing(e);
+        }
+
+        private async void btnOfflinePv_Click(object sender, EventArgs e)
+        {
+            if (recalculating || RecalculateCachedPv == null) return;
+            recalculating = true;
+            btnOfflinePv.Enabled = btnOK.Enabled = false;
+            btnOfflinePv.Text = "再集計中…";
+            try
+            {
+                var result = await RecalculateCachedPv();
+                MessageBox.Show(this, result, "オフライン再集計");
+            }
+            catch (Exception ex)
+            {
+                DebugReport.ReportException(ex);
+                MessageBox.Show(this, ex.Message, "オフライン再集計に失敗しました", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                recalculating = false;
+                btnOfflinePv.Enabled = btnOK.Enabled = true;
+                btnOfflinePv.Text = "オフライン再集計";
+            }
         }
 
         private void btnOK_Click(object sender, EventArgs e)

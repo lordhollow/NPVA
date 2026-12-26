@@ -72,6 +72,11 @@ namespace npva.Chart
             }
 
             yield return new PartialPvChartConstructor();
+            if (!conf.CCIgnoreAllTime)
+            {
+                if (!conf.CCIgnoreDailyPv) yield return new BasicPvPointChartConstractor(false, false) { AppOnly = true };
+                if (!conf.CCIgnoreTotalPv) yield return new BasicPvPointChartConstractor(true, false) { AppOnly = true };
+            }
 
             Parameter.ExcludePV = conf.ChartExcludePV;
             Parameter.ExcludeUnique = conf.ChartExcludeUnique;

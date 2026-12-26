@@ -5,7 +5,6 @@ using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using System.IO;
-using System.Xml.Serialization;
 using System.Text.RegularExpressions;
 
 namespace npva
@@ -114,17 +113,9 @@ namespace npva
                 var path = Path.Combine(StoragePath, $"{id}.xml");
                 if (File.Exists(path))
                 {
-                    using (var f = new StreamReader(path))
-                    {
-                        var ser = new XmlSerializer(typeof(DB.Author));
-                        var auth = ser.Deserialize(f) as DB.Author;
-                        if (auth != null)
-                        {
-                            authorInfo = auth;
-                            DebugReport.Log(this, $"Author DB Loaded {path}");
-                            return true;
-                        }
-                    }
+                    authorInfo = DB.Author.Load(path);
+                    DebugReport.Log(this, $"Author DB Loaded {path}");
+                    return true;
                 }
                 DebugReport.Log(this, $"Author DB Load failed {path}");
             }
@@ -246,6 +237,51 @@ namespace npva
         {
             var task = Task.Run(() => UpdateUserData(id, true));
             await task;
+        }
+
+        public Task<string> RecalculateCachedPvAsync()
+        {
+            return Task.Run(() =>
+            {
+                string result = null;
+                AnalyzingLockContext(() =>
+                {
+                    if (authorInfo == null) throw new InvalidOperationException("ユーザーが選択されていません。");
+                    var cache = new NarouAPI().CachePath;
+                    var updated = 0;
+                    var missing = 0;
+                    var invalid = 0;
+                    var today = DateTime.Today;
+                    foreach (var title in authorInfo.Titles)
+                    {
+                        var first = new DateTime(title.FirstUp.Year, title.FirstUp.Month, 1);
+                        for (var date = first; date <= today; date = date.AddMonths(1))
+                        {
+                            var file = Path.Combine(cache, KasasagiDaily.FileName(title, date.Year, date.Month));
+                            if (!File.Exists(file))
+                            {
+                                missing++;
+                                continue;
+                            }
+                            try
+                            {
+                                if (KasasagiDaily.TryMerge(title, date.Year, date.Month, File.ReadAllText(file)))
+                                    updated++;
+                                else invalid++;
+                            }
+                            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+                            {
+                                DebugReport.Log(this, $"{file} {ex.Message}");
+                                invalid++;
+                            }
+                        }
+                    }
+                    if (updated > 0) Save();
+                    result = $"再集計 {updated} 件、キャッシュなし {missing} 件、無効・空 {invalid} 件（作品・月単位）";
+                    DebugReport.Log(this, result);
+                });
+                return result;
+            });
         }
 
         /// <summary>
@@ -586,8 +622,8 @@ namespace npva
             lock (lockObj)
             {
                 notifyStartAnalyze();
-                a();
-                notifyEndAnalyze();
+                try { a(); }
+                finally { notifyEndAnalyze(); }
             }
         }
 
